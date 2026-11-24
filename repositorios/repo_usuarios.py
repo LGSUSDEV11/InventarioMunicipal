@@ -13,6 +13,17 @@ class RepoUsuarios:
     SQL_ACTUALIZAR_SIN_PASS = "UPDATE usuarios SET rol = ?, estado = ? WHERE id_usuario = ?"
     SQL_ELIMINAR = "DELETE FROM usuarios WHERE id_usuario = ?"
     
+    # --- Autenticación y sincronización (incluyen la columna password) ---
+    PG_POR_USUARIO = ("SELECT id_usuario, usuario, password, rol, estado "
+                      "FROM usuarios WHERE LOWER(usuario) = LOWER(%s)")
+    PG_TODOS_CON_PASS = "SELECT id_usuario, usuario, password, rol, estado FROM usuarios"
+    PG_PERMISOS = "SELECT clave FROM v_permisos_usuario WHERE id_usuario = %s"
+    PG_ACTUALIZAR_PASS = "UPDATE usuarios SET password = %s WHERE id_usuario = %s"
+
+    SQL_TODOS_CON_PASS = "SELECT usuario, password, rol, estado FROM usuarios"
+    SQL_ACTUALIZAR_POR_USUARIO = "UPDATE usuarios SET password = ?, rol = ?, estado = ? WHERE usuario = ?"
+    SQL_ELIMINAR_POR_USUARIO = "DELETE FROM usuarios WHERE usuario = ?"
+
     # Estadísticas
     PG_STATS = """
         SELECT COUNT(*) AS total,

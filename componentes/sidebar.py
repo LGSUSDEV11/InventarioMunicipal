@@ -15,7 +15,7 @@ class Sidebar(ctk.CTkFrame):
         ("Configuración", "⚙️", "configuracion"),
     ]
 
-    def __init__(self, master, al_seleccionar):
+    def __init__(self, master, al_seleccionar, modulos_permitidos=None):
         super().__init__(master, fg_color=COLORES["azul_oscuro"], corner_radius=0, width=240)
         self.pack_propagate(False)
         self.al_seleccionar = al_seleccionar
@@ -30,6 +30,8 @@ class Sidebar(ctk.CTkFrame):
         titulo.pack(anchor="w", padx=20, pady=(25, 30))
 
         for nombre, icono, clave in self.ITEMS:
+            if modulos_permitidos is not None and clave not in modulos_permitidos:
+                continue
             btn = ctk.CTkButton(
                 self,
                 text=f"  {icono}   {nombre}",

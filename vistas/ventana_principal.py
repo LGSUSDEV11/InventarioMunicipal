@@ -3,15 +3,20 @@ from componentes.tema import COLORES
 from componentes.sidebar import Sidebar
 from componentes.topbar import Topbar
 from vistas.inicio import VistaInicio
+from componentes.permisos import Permisos
+from servicios import ServicioUsuarios
 
 
 class VentanaPrincipal(ctk.CTk):
 
-    def __init__(self, cnn_pg, cnn_sql, usuario):
+    def __init__(self, cnn_pg, cnn_sql, usuario, permisos=None, rol=""):
         super().__init__()
         self.cnn_pg = cnn_pg    # Conexión a PostgreSQL (Clever Cloud)
         self.cnn_sql = cnn_sql  # Conexión a SQL Server (Local)
         self.usuario = usuario
+        self.rol = rol
+        self.permisos = permisos or Permisos()  # sin permisos cargados se niega todo
+        self.servicio_usuarios = ServicioUsuarios(cnn_pg, cnn_sql)
 
         self.title("Sistema de Inventario de Bienes Patrimoniales — Sahuayo")
         self.geometry("1280x780")
@@ -19,7 +24,10 @@ class VentanaPrincipal(ctk.CTk):
         self.configure(fg_color=COLORES["fondo"])
 
         self._construir()
-        self.mostrar("inicio")
+        permitidos = self.permisos.modulos_permitidos()
+        self.mostrar(permitidos[0] if permitidos else "")
+        if permitidos:
+            self.sidebar.marcar_activo(permitidos[0])
         
         self.protocol("WM_DELETE_WINDOW", self._al_cerrar)
         
@@ -32,13 +40,14 @@ class VentanaPrincipal(ctk.CTk):
 
 
     def _construir(self):
-        self.sidebar = Sidebar(self, al_seleccionar=self.mostrar)
+        self.sidebar = Sidebar(self, al_seleccionar=self.mostrar,
+                           modulos_permitidos=self.permisos.modulos_permitidos())
         self.sidebar.pack(side="left", fill="y")
 
         contenedor_der = ctk.CTkFrame(self, fg_color=COLORES["fondo"], corner_radius=0)
         contenedor_der.pack(side="right", fill="both", expand=True)
 
-        self.topbar = Topbar(contenedor_der, nombre_usuario=self.usuario)
+        self.topbar = Topbar(contenedor_der, nombre_usuario=self.usuario, rol=self.rol)
         self.topbar.pack(fill="x")
 
         self.area = ctk.CTkFrame(contenedor_der, fg_color=COLORES["fondo"], corner_radius=0)
@@ -54,13 +63,13 @@ class VentanaPrincipal(ctk.CTk):
 
         self.vistas = {
             "inicio": lambda: VistaInicio(self.area, self.cnn_sql),     
-            "consulta": lambda: VistaConsultaBienes(self.area, self.cnn_pg),
+            "consulta": lambda: VistaConsultaBienes(self.area, self.cnn_pg, self.permisos),
             "alta": lambda: VistaAltaBienes(self.area, self.cnn_pg),
-            "movimientos": lambda: VistaMovimientos(self.area, self.cnn_pg),
-            "conciliacion": lambda: VistaConciliacion(self.area, self.cnn_pg),
-            "reportes": lambda: VistaReportes(self.area, self.cnn_pg),
-            "usuarios": lambda: VistaUsuarios(self.area, self.cnn_pg),  
-            "configuracion": lambda: VistaConfiguracion(self.area, self.cnn_pg),
+            "movimientos": lambda: VistaMovimientos(self.area, self.cnn_pg, self.permisos),
+            "conciliacion": lambda: VistaConciliacion(self.area, self.cnn_pg, self.permisos),
+            "reportes": lambda: VistaReportes(self.area, self.cnn_pg, self.permisos),
+            "usuarios": lambda: VistaUsuarios(self.area, self.cnn_pg, self.servicio_usuarios, self.permisos),  
+            "configuracion": lambda: VistaConfiguracion(self.area, self.cnn_pg, self.permisos),
         }
 
         pie = ctk.CTkLabel(
@@ -74,13 +83,13 @@ class VentanaPrincipal(ctk.CTk):
         for w in self.area.winfo_children():
             w.destroy()
 
-        constructor = self.vistas.get(clave)
+        constructor = self.vistas.get(clave) if self.permisos.puede_ver_modulo(clave) else None
         if constructor:
             vista = constructor()
             vista.pack(fill="both", expand=True)
         else:
             ctk.CTkLabel(
                 self.area,
-                text=f"Módulo '{clave}' en construcción",
+                text="No tienes permiso para este módulo" if clave else "Tu rol no tiene módulos asignados",
                 font=("Segoe UI", 18), text_color=COLORES["texto_claro"]
             ).pack(expand=True)

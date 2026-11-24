@@ -4,7 +4,9 @@ from tkinter import messagebox
 import customtkinter as ctk
 from componentes.tema import COLORES, FUENTES
 from componentes.tabla import Tabla
-from repositorios.repo_usuarios import RepoUsuarios # <-- IMPORTAMOS EL REPO
+from repositorios.repo_usuarios import RepoUsuarios
+from componentes.permisos import Permisos
+from servicios import ServicioUsuarios
 
 class VistaUsuarios(ctk.CTkFrame):
 
@@ -19,9 +21,11 @@ class VistaUsuarios(ctk.CTkFrame):
         "Consulta": (COLORES["verde_claro"], COLORES["verde"]),
     }
 
-    def __init__(self, master, cnn_pg): # <-- Ahora recibe cnn_pg
+    def __init__(self, master, cnn_pg, servicio=None, permisos=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
-        self.cnn = cnn_pg 
+        self.cnn = cnn_pg
+        self.servicio = servicio or ServicioUsuarios(cnn_pg)
+        self.permisos = permisos or Permisos()  # sin permisos = todo denegado
         self.usuarios_actuales = []
         self.usuario_editando = None
 
@@ -29,9 +33,9 @@ class VistaUsuarios(ctk.CTkFrame):
         self._buscar()
 
     def _construir(self):
-        ctk.CTkLabel(self, text="👥  Usuarios (PostgreSQL)", font=FUENTES["titulo"],
+        ctk.CTkLabel(self, text="👥  Usuarios", font=FUENTES["titulo"],
                      text_color=COLORES["texto"]).pack(anchor="w", padx=30, pady=(25, 0))
-        ctk.CTkLabel(self, text="Administración de cuentas de usuario (Conectado a PostgreSQL).",
+        ctk.CTkLabel(self, text="Administración de cuentas (se guardan en PostgreSQL y SQL Server).",
                      font=FUENTES["texto"], text_color=COLORES["texto_claro"]).pack(
             anchor="w", padx=30, pady=(0, 15))
 
@@ -173,7 +177,9 @@ class VistaUsuarios(ctk.CTkFrame):
                                            font=FUENTES["boton"], corner_radius=8,
                                            fg_color=COLORES["azul_boton"],
                                            hover_color=COLORES["azul_boton_hover"],
-                                           command=self._guardar)
+                                           command=self._guardar,
+                                           state="normal" if (self.permisos.tiene("usuarios.crear")
+                                                              or self.permisos.tiene("usuarios.editar")) else "disabled")
         self.btn_guardar.pack(fill="x", padx=20, pady=(0, 8))
 
         self.btn_cancelar = ctk.CTkButton(contenedor, text="✖  Cancelar edición", height=38,
@@ -269,14 +275,16 @@ class VistaUsuarios(ctk.CTkFrame):
         acciones = ctk.CTkFrame(fila, fg_color="transparent")
         acciones.grid(row=0, column=3, sticky="w", padx=12)
 
-        ctk.CTkButton(acciones, text="✏", width=32, height=28, font=("Segoe UI", 14),
-                       fg_color="transparent", hover_color=COLORES["amarillo_claro"],
-                       text_color=COLORES["amarillo"],
-                       command=lambda x=u: self._editar(x)).pack(side="left", padx=2)
-        ctk.CTkButton(acciones, text="🗑", width=32, height=28, font=("Segoe UI", 14),
-                       fg_color="transparent", hover_color=COLORES["rojo_claro"],
-                       text_color=COLORES["rojo"],
-                       command=lambda x=u: self._eliminar(x)).pack(side="left", padx=2)
+        if self.permisos.tiene("usuarios.editar"):
+            ctk.CTkButton(acciones, text="✏", width=32, height=28, font=("Segoe UI", 14),
+                           fg_color="transparent", hover_color=COLORES["amarillo_claro"],
+                           text_color=COLORES["amarillo"],
+                           command=lambda x=u: self._editar(x)).pack(side="left", padx=2)
+        if self.permisos.tiene("usuarios.eliminar"):
+            ctk.CTkButton(acciones, text="🗑", width=32, height=28, font=("Segoe UI", 14),
+                           fg_color="transparent", hover_color=COLORES["rojo_claro"],
+                           text_color=COLORES["rojo"],
+                           command=lambda x=u: self._eliminar(x)).pack(side="left", padx=2)
 
     def _limpiar(self):
         self.entry_busqueda.delete(0, "end")
@@ -320,53 +328,46 @@ class VistaUsuarios(ctk.CTkFrame):
             messagebox.showwarning("Faltan datos", "El nombre de usuario es obligatorio.")
             return
 
+        requerido = "usuarios.editar" if self.usuario_editando else "usuarios.crear"
+        if not self.permisos.tiene(requerido):
+            messagebox.showwarning("Sin permiso", "Tu rol no puede realizar esta acción.")
+            return
+
         if self.usuario_editando:
-            if password:
-                resp = json.loads(self.cnn.ejecutar_consulta(
-                    RepoUsuarios.PG_ACTUALIZAR_CON_PASS,
-                    (password, rol, estado, self.usuario_editando["id_usuario"])
-                ))
-            else:
-                resp = json.loads(self.cnn.ejecutar_consulta(
-                    RepoUsuarios.PG_ACTUALIZAR_SIN_PASS,
-                    (rol, estado, self.usuario_editando["id_usuario"])
-                ))
-            if resp.get("estado"):
-                messagebox.showinfo("Actualizado", "Usuario actualizado correctamente.")
-                self._limpiar_formulario()
-                self._buscar()
-            else:
-                messagebox.showerror("Error", resp.get("error", "No se pudo actualizar."))
+            res = self.servicio.actualizar(self.usuario_editando["id_usuario"],
+                                           self.usuario_editando["usuario"],
+                                           rol, estado, password or None)
+            titulo, error = "Actualizado", "No se pudo actualizar."
         else:
             if not password:
                 messagebox.showwarning("Faltan datos", "La contraseña es obligatoria para un usuario nuevo.")
                 return
-            
-            resp = json.loads(self.cnn.ejecutar_consulta(
-                RepoUsuarios.PG_INSERTAR,
-                (usuario, password, rol, estado)
-            ))
-            if resp.get("estado"):
-                messagebox.showinfo("Guardado", f"Usuario '{usuario}' creado correctamente.")
-                self._limpiar_formulario()
-                self._buscar()
-            else:
-                if resp.get("tipo") == "IntegrityError":
-                    messagebox.showerror("Duplicado", "Ya existe un usuario con ese nombre.")
-                else:
-                    messagebox.showerror("Error", resp.get("error", "No se pudo crear."))
+            res = self.servicio.registrar(usuario, password, None, rol, estado)
+            titulo, error = "Guardado", "No se pudo crear."
+
+        if not res.ok:
+            messagebox.showerror("Error", res.mensaje or error)
+            return
+        messagebox.showinfo(titulo, res.mensaje)
+        if not res.sync_ok:
+            messagebox.showwarning("SQL Server", "SQL Server no pudo actualizarse; se sincronizará más tarde.")
+        self._limpiar_formulario()
+        self._buscar()
 
     def _eliminar(self, u):
+        if not self.permisos.tiene("usuarios.eliminar"):
+            messagebox.showwarning("Sin permiso", "Tu rol no puede eliminar usuarios.")
+            return
         if u["usuario"] == "admin.tesoreria":
             messagebox.showwarning("No permitido", "No se puede eliminar al administrador principal.")
             return
         if not messagebox.askyesno("Confirmar", f"¿Eliminar al usuario '{u['usuario']}'?"):
             return
-        resp = json.loads(self.cnn.ejecutar_consulta(
-            RepoUsuarios.PG_ELIMINAR, (u["id_usuario"],)
-        ))
-        if resp.get("estado"):
-            messagebox.showinfo("Eliminado", "Usuario eliminado.")
+        res = self.servicio.eliminar(u["id_usuario"], u["usuario"])
+        if res.ok:
+            messagebox.showinfo("Eliminado", res.mensaje)
+            if not res.sync_ok:
+                messagebox.showwarning("SQL Server", "SQL Server no pudo actualizarse; se sincronizará más tarde.")
             self._buscar()
         else:
             messagebox.showerror("Error",

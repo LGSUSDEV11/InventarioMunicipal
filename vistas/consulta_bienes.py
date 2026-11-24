@@ -2,15 +2,17 @@ import json
 import customtkinter as ctk
 from tkinter import messagebox
 from componentes.tema import COLORES, FUENTES
+from componentes.permisos import Permisos
 from componentes.tabla import Tabla
 from repositorios.repo_bienes import RepoBienes # <-- IMPORTAMOS
 from repositorios.repo_catalogos import RepoCatalogos # <-- IMPORTAMOS
 
 class VistaConsultaBienes(ctk.CTkFrame):
 
-    def __init__(self, master, cnn):
+    def __init__(self, master, cnn, permisos=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
         self.cnn = cnn
+        self.permisos = permisos or Permisos()  # sin permisos = todo denegado
         self.catalogos = {}
         self.bienes_actuales = []
         self._construir()
@@ -88,6 +90,9 @@ class VistaConsultaBienes(ctk.CTkFrame):
     # ... (Los métodos _renderizar, _agregar_fila, _limpiar, _ver_detalle se quedan igual) ...
 
     def _eliminar(self, bien):
+        if not self.permisos.tiene("bienes.eliminar"):
+            messagebox.showwarning("Sin permiso", "Tu rol no puede eliminar bienes.")
+            return
         if not messagebox.askyesno(
             "Confirmar eliminación",
             f"¿Eliminar el bien {bien['codigo_inventario']} — {bien['nombre']}?\n\nEsta acción no se puede deshacer."

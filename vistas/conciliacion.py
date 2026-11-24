@@ -3,14 +3,16 @@ from datetime import date
 from tkinter import messagebox
 import customtkinter as ctk
 from componentes.tema import COLORES, FUENTES
+from componentes.permisos import Permisos
 from componentes.tabla import Tabla
 
 
 class VistaConciliacion(ctk.CTkFrame):
 
-    def __init__(self, master, cnn):
+    def __init__(self, master, cnn, permisos=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
         self.cnn = cnn
+        self.permisos = permisos or Permisos()  # sin permisos = todo denegado
         self.catalogos = {}
         self.resultados = []
         self.resumen = {}
@@ -110,7 +112,8 @@ class VistaConciliacion(ctk.CTkFrame):
         ctk.CTkButton(botones, text="💾  Guardar conciliación", height=40,
                        font=FUENTES["boton"], corner_radius=8, width=240,
                        fg_color=COLORES["azul_boton"], hover_color=COLORES["azul_boton_hover"],
-                       command=self._guardar).pack(side="left", padx=(0, 10))
+                       command=self._guardar,
+                       state="normal" if self.permisos.tiene("conciliacion.ejecutar") else "disabled").pack(side="left", padx=(0, 10))
         ctk.CTkButton(botones, text="📄  Generar reporte", height=40,
                        font=FUENTES["texto"], corner_radius=8, width=200,
                        fg_color=COLORES["blanco"], hover_color=COLORES["fondo"],
@@ -285,6 +288,9 @@ class VistaConciliacion(ctk.CTkFrame):
                          text_color=r["color"], anchor="w").grid(row=0, column=5, sticky="w", padx=12)
 
     def _guardar(self):
+        if not self.permisos.tiene("conciliacion.ejecutar"):
+            messagebox.showwarning("Sin permiso", "Tu rol no puede guardar conciliaciones.")
+            return
         if not self.resultados:
             messagebox.showwarning("Sin datos", "Primero realice la conciliación.")
             return

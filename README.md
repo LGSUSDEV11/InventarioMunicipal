@@ -38,3 +38,12 @@ Debido a que el dominio del sistema es el **inventario patrimonial municipal** (
    ```bash
    python -m venv .venv
    .venv\Scripts\activate  # En Windows
+
+## Inicio de sesión y usuarios (PostgreSQL + SQL Server)
+- Antes de usar el login, ejecuta `sql/01_postgresql_usuarios.sql` en PostgreSQL y `sql/02_sqlserver_usuarios.sql` en SQL Server.
+- Copia `.env.example` a `.env` y llena las variables `PG_*` y `MSSQL_*`.
+- Las contraseñas se guardan con hash PBKDF2-SHA256. Las cuentas antiguas en texto plano se convierten a hash en su primer inicio de sesión exitoso.
+- Registro, edición y baja de usuarios se escriben primero en PostgreSQL (fuente de verdad) y se replican en SQL Server por nombre de usuario. Si SQL Server no está disponible, se reintenta al abrir la app y en el siguiente login.
+- Roles y permisos: ejecuta `sql/03_postgresql_roles_permisos.sql` y `sql/04_sqlserver_roles_permisos.sql`. Los roles, los permisos y qué permisos tiene cada rol se definen únicamente en esos scripts (tablas `roles`, `permisos`, `roles_permisos`, vista `v_permisos_usuario` y función `fn_tiene_permiso`). La app lee los permisos de PostgreSQL al iniciar sesión y solo los refleja: oculta módulos del menú y deshabilita botones. Para cambiar qué puede hacer un rol, edita la matriz del script y vuelve a ejecutarlo en ambas bases.
+- Las cuentas creadas desde la pantalla de login tienen rol `Consulta` y estado `Activo` (se cambia en `servicios/usuarios_servicio.py`).
+- Seguridad a nivel de base de datos (roles de PostgreSQL y SQL Server con GRANT/REVOKE/DENY, usuarios de prueba y verificación): `sql/05_postgresql_seguridad.sql` y `sql/06_sqlserver_seguridad.sql`. Usan la misma matriz de roles que los scripts 03 y 04.

@@ -6,6 +6,7 @@ from datetime import date, datetime
 from tkinter import messagebox
 import customtkinter as ctk
 from componentes.tema import COLORES, FUENTES
+from componentes.permisos import Permisos
 from reportes.generador import GeneradorReportes
 from repositorios.repo_dashboard import RepoDashboard
 from repositorios.repo_catalogos import RepoCatalogos
@@ -21,9 +22,10 @@ class VistaReportes(ctk.CTkFrame):
         "Conciliación físico-contable",
     ]
 
-    def __init__(self, master, cnn):
+    def __init__(self, master, cnn, permisos=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
         self.cnn = cnn
+        self.permisos = permisos or Permisos()  # sin permisos = todo denegado
         self.catalogos = {}
         self.ultimo_reporte = None
 
@@ -138,7 +140,8 @@ class VistaReportes(ctk.CTkFrame):
         ctk.CTkButton(botones, text="📄  Generar reporte", height=40, width=220,
                        font=FUENTES["boton"], corner_radius=8,
                        fg_color=COLORES["azul_boton"], hover_color=COLORES["azul_boton_hover"],
-                       command=self._generar).pack(side="right")
+                       command=self._generar,
+                       state="normal" if self.permisos.tiene("reportes.exportar") else "disabled").pack(side="right")
 
         derecha = ctk.CTkFrame(contenedor, fg_color=COLORES["blanco"], corner_radius=12,
                                 border_width=1, border_color=COLORES["borde"], width=340)
@@ -229,6 +232,9 @@ class VistaReportes(ctk.CTkFrame):
                     row=0, column=i, padx=10, pady=6, sticky="w")
 
     def _generar(self):
+        if not self.permisos.tiene("reportes.exportar"):
+            messagebox.showwarning("Sin permiso", "Tu rol no puede exportar reportes.")
+            return
         datos = self._obtener_datos()
         if datos is None:
             return

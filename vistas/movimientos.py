@@ -3,6 +3,7 @@ from datetime import date
 from tkinter import messagebox
 import customtkinter as ctk
 from componentes.tema import COLORES, FUENTES
+from componentes.permisos import Permisos
 from componentes.tabla import Tabla
 from repositorios.repo_movimientos import RepoMovimientos
 from repositorios.repo_catalogos import RepoCatalogos
@@ -10,9 +11,10 @@ from repositorios.repo_catalogos import RepoCatalogos
 
 class VistaMovimientos(ctk.CTkFrame):
 
-    def __init__(self, master, cnn):
+    def __init__(self, master, cnn, permisos=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
         self.cnn = cnn
+        self.permisos = permisos or Permisos()  # sin permisos = todo denegado
         self.catalogos = {}
         self.movimientos_actuales = []
         self.bien_seleccionado = None
@@ -167,7 +169,8 @@ class VistaMovimientos(ctk.CTkFrame):
         ctk.CTkButton(master, text="💾  Registrar movimiento", height=42,
                        font=FUENTES["boton"], corner_radius=8,
                        fg_color=COLORES["azul_boton"], hover_color=COLORES["azul_boton_hover"],
-                       command=self._registrar).pack(fill="x", padx=20, pady=(0, 20))
+                       command=self._registrar,
+                       state="normal" if self.permisos.tiene("movimientos.registrar") else "disabled").pack(fill="x", padx=20, pady=(0, 20))
 
     def _buscar(self):
         sql = RepoMovimientos.PG_BUSCAR + " AND 1=1"
@@ -254,6 +257,9 @@ class VistaMovimientos(ctk.CTkFrame):
         self._buscar()
 
     def _registrar(self):
+        if not self.permisos.tiene("movimientos.registrar"):
+            messagebox.showwarning("Sin permiso", "Tu rol no puede registrar movimientos.")
+            return
         if self.combo_bien.get() == "— Seleccione —":
             messagebox.showwarning("Faltan datos", "Seleccione el bien.")
             return

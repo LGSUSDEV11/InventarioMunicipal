@@ -2,14 +2,16 @@ import json
 from tkinter import messagebox
 import customtkinter as ctk
 from componentes.tema import COLORES, FUENTES
+from componentes.permisos import Permisos
 from componentes.tabla import Tabla
 
 
 class VistaConfiguracion(ctk.CTkFrame):
 
-    def __init__(self, master, cnn):
+    def __init__(self, master, cnn, permisos=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
         self.cnn = cnn
+        self.permisos = permisos or Permisos()  # sin permisos = todo denegado
 
         self._construir()
 
@@ -142,7 +144,8 @@ class VistaConfiguracion(ctk.CTkFrame):
                                       font=FUENTES["boton"], corner_radius=8,
                                       fg_color=COLORES["azul_boton"],
                                       hover_color=COLORES["azul_boton_hover"],
-                                      command=lambda e=estado: self._guardar(e))
+                                      command=lambda e=estado: self._guardar(e),
+                                      state="normal" if self.permisos.tiene("configuracion.editar") else "disabled")
         btn_guardar.pack(fill="x", padx=20, pady=(5, 8))
         estado["btn_guardar"] = btn_guardar
 
@@ -211,14 +214,15 @@ class VistaConfiguracion(ctk.CTkFrame):
             acciones = ctk.CTkFrame(fila, fg_color="transparent")
             acciones.grid(row=0, column=col_idx, sticky="w", padx=12)
 
-            ctk.CTkButton(acciones, text="✏", width=30, height=26, font=("Segoe UI", 13),
-                           fg_color="transparent", hover_color=COLORES["amarillo_claro"],
-                           text_color=COLORES["amarillo"],
-                           command=lambda reg=r, est=e: self._editar(est, reg)).pack(side="left", padx=2)
-            ctk.CTkButton(acciones, text="🗑", width=30, height=26, font=("Segoe UI", 13),
-                           fg_color="transparent", hover_color=COLORES["rojo_claro"],
-                           text_color=COLORES["rojo"],
-                           command=lambda reg=r, est=e: self._eliminar(est, reg)).pack(side="left", padx=2)
+            if self.permisos.tiene("configuracion.editar"):
+                ctk.CTkButton(acciones, text="✏", width=30, height=26, font=("Segoe UI", 13),
+                               fg_color="transparent", hover_color=COLORES["amarillo_claro"],
+                               text_color=COLORES["amarillo"],
+                               command=lambda reg=r, est=e: self._editar(est, reg)).pack(side="left", padx=2)
+                ctk.CTkButton(acciones, text="🗑", width=30, height=26, font=("Segoe UI", 13),
+                               fg_color="transparent", hover_color=COLORES["rojo_claro"],
+                               text_color=COLORES["rojo"],
+                               command=lambda reg=r, est=e: self._eliminar(est, reg)).pack(side="left", padx=2)
 
     # ------------------------------------------------------------------
     def _editar(self, e, registro):
@@ -246,6 +250,9 @@ class VistaConfiguracion(ctk.CTkFrame):
         e["btn_cancelar"].pack_forget()
 
     def _guardar(self, e):
+        if not self.permisos.tiene("configuracion.editar"):
+            messagebox.showwarning("Sin permiso", "Tu rol no puede modificar los catálogos.")
+            return
         valores = {}
         for clave, etiqueta, obligatorio, maximo in e["campos"]:
             v = e["widgets"][clave].get().strip()
@@ -282,6 +289,9 @@ class VistaConfiguracion(ctk.CTkFrame):
                 messagebox.showerror("Error", resp.get("error", "No se pudo guardar."))
 
     def _eliminar(self, e, registro):
+        if not self.permisos.tiene("configuracion.editar"):
+            messagebox.showwarning("Sin permiso", "Tu rol no puede modificar los catálogos.")
+            return
         id_val = registro[e["id_col"]]
         if not messagebox.askyesno("Confirmar", f"¿Eliminar el registro ID {id_val}?"):
             return
