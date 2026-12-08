@@ -20,6 +20,7 @@ class VistaAltaBienes(ctk.CTkFrame):
 
         self._cargar_catalogos()
         self._construir()
+        self._actualizar_resumen()
         if bien_editar:
             self._precargar(bien_editar)
 
@@ -196,6 +197,38 @@ class VistaAltaBienes(ctk.CTkFrame):
             text_color=COLORES["texto"], border_width=1, border_color=COLORES["borde"],
             command=self._limpiar
         ).pack(fill="x")
+
+    def _actualizar_resumen(self):
+        """Refleja en el panel derecho lo que se va capturando en el formulario."""
+        try:
+            if not self.winfo_exists():
+                return
+            def v(widget):
+                texto = widget.get().strip()
+                return "—" if texto in ("", "— Seleccione —") else texto
+            valor = self.e_valor.get().strip()
+            try:
+                valor = f"${float(valor):,.2f}"
+            except ValueError:
+                valor = valor or "—"
+            marca_modelo = " / ".join(t for t in (self.e_marca.get().strip(), self.e_modelo.get().strip()) if t) or "—"
+            datos = {
+                "Número de inventario": v(self.e_codigo),
+                "Descripción": v(self.e_nombre),
+                "Tipo de bien": v(self.c_tipo),
+                "Marca / Modelo": marca_modelo,
+                "Fecha de adquisición": v(self.e_fecha),
+                "Valor de adquisición": valor,
+                "Estado físico": v(self.c_estado),
+                "Responsable": v(self.c_responsable),
+                "Área": v(self.c_area),
+                "Ubicación": v(self.c_ubicacion),
+            }
+            for campo, texto in datos.items():
+                self.widgets_resumen[campo].configure(text=texto)
+            self.after(300, self._actualizar_resumen)
+        except Exception:
+            pass  # la vista se cerró o algún campo aún no existe
 
     def _id_por_nombre(self, lista, nombre):
         return next((x["id"] for x in lista if x["nombre"] == nombre), None)
