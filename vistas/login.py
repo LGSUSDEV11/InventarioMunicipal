@@ -134,7 +134,7 @@ class VentanaLogin(ctk.CTk):
 
     def _registrar(self):
         usuario = self.reg_usuario.get().strip()
-        res = self.servicio.registrar(usuario, self.reg_password.get(), self.reg_confirmar.get())
+        res = self.servicio.registrar_publico(usuario, self.reg_password.get(), self.reg_confirmar.get())
         if not res.ok:
             self._mensaje(res.mensaje)
             return

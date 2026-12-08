@@ -1,9 +1,20 @@
 """Registro, inicio de sesión y administración de usuarios con doble base de datos.
 
 PostgreSQL es la fuente de verdad: toda operación se confirma primero ahí y después se
-replica en SQL Server usando el nombre de usuario como llave. Si SQL Server no responde,
-la operación en PostgreSQL se conserva y se marca la sincronización como pendiente; se
-reintenta al iniciar la app y en el siguiente login/registro exitoso.
+replica en SQL Server usando el nombre de usuario como llave.
+
+Replicación
+- Altas y cambios: se hace UPDATE por usuario y, si no existía, INSERT (idempotente). Si SQL Server
+  no responde, se marca la sincronización como pendiente y se corrige con sincronizar_todo().
+- Bajas: antes de borrar en PostgreSQL se anota la baja en la tabla bajas_pendientes. Se marca como
+  replicada cuando ya se borró también en SQL Server; si estaba caído, se reintenta al abrir la
+  app y en cada login. Si el usuario se vuelve a crear antes de replicar la baja, esta se descarta.
+
+Permisos
+- Las operaciones administrativas reciben una Sesion y exigen el permiso en dos pasos: contra los
+  permisos cargados en el login y contra la base (fn_tiene_permiso), que refleja al instante un
+  cambio de rol o una cuenta desactivada.
+- El registro público (login) no recibe rol: siempre crea cuentas con ROL_REGISTRO.
 """
 import json
 import re
@@ -23,6 +34,9 @@ ROLES = ("Administrador", "Tesoreria", "Inventarios", "Contraloria", "Consulta")
 ESTADOS = ("Activo", "Inactivo")
 
 MSG_CREDENCIALES = "Usuario o contraseña incorrectos."
+MSG_SIN_PERMISO = "Tu rol no tiene permiso para realizar esta acción."
+MSG_PERMISO_REVOCADO = ("Tus permisos cambiaron o tu cuenta ya no está activa. "
+                        "Cierra sesión y vuelve a entrar.")
 AVISO_SYNC = ("Se guardó en PostgreSQL, pero SQL Server no pudo actualizarse. "
               "Se sincronizará automáticamente cuando vuelva a estar disponible.")
 
@@ -62,6 +76,16 @@ class ServicioUsuarios:
         regs = resp["registros"]
         return (regs[0] if regs else None), None
 
+    # ------------------------------------------------------------------ permisos
+    def _exigir(self, sesion, clave):
+        """Lanza PermissionError si la sesión no tiene el permiso. Falla cerrado ante cualquier duda."""
+        if sesion is None or not sesion.tiene(clave):
+            raise PermissionError(MSG_SIN_PERMISO)
+        resp = self._pg(RepoUsuarios.PG_TIENE_PERMISO, (sesion.usuario, clave))
+        regs = resp.get("registros") or []
+        if not resp.get("estado") or not regs or not regs[0].get("permitido"):
+            raise PermissionError(MSG_PERMISO_REVOCADO)
+
     # ------------------------------------------------------------------ validaciones
     @staticmethod
     def validar_usuario(usuario):
@@ -96,9 +120,39 @@ class ServicioUsuarios:
             self.sync_pendiente = True
         return ok
 
+    def _registrar_baja(self, usuario):
+        """Anota la baja ANTES de borrar. Devuelve el id de la baja, o None si no se pudo anotar
+        (p. ej. si aún no se ejecutó sql/01_postgresql_usuarios.sql)."""
+        if not self._pg(RepoUsuarios.PG_BAJA_REGISTRAR, (usuario,)).get("estado"):
+            return None
+        r = self._pg(RepoUsuarios.PG_BAJA_ULTIMA, (usuario,))
+        regs = r.get("registros") or []
+        return regs[0]["id"] if r.get("estado") and regs and regs[0].get("id") else None
+
+    def _procesar_bajas(self):
+        """Replica a SQL Server las bajas pendientes. True si no quedó ninguna pendiente."""
+        r = self._pg(RepoUsuarios.PG_BAJAS_PENDIENTES)
+        if not r.get("estado"):
+            return True  # tabla inexistente: no hay cola que procesar
+        todo_ok = True
+        for baja in r["registros"]:
+            existe, err = self._buscar_pg(baja["usuario"])
+            if err:
+                todo_ok = False
+                continue
+            if existe is None:
+                if not self._sql(RepoUsuarios.SQL_ELIMINAR_POR_USUARIO, (baja["usuario"],)).get("estado"):
+                    todo_ok = False
+                    continue
+            # Si el usuario existe otra vez en PostgreSQL (se volvió a crear), la baja queda sin
+            # efecto y se cierra sin tocar la copia de SQL Server.
+            self._pg(RepoUsuarios.PG_BAJA_MARCAR, (baja["id"],))
+        return todo_ok
+
     def sincronizar_todo(self, eliminar_sobrantes=False):
         """Iguala SQL Server con PostgreSQL. Devuelve (cambios, errores).
-        Con eliminar_sobrantes=True también borra de SQL Server a quien no exista en PostgreSQL."""
+        Procesa primero las bajas pendientes. Con eliminar_sobrantes=True también borra de SQL Server
+        a quien no exista en PostgreSQL (úsalo solo si estás seguro de que no hay usuarios ajenos)."""
         errores = []
         pg = self._pg(RepoUsuarios.PG_TODOS_CON_PASS)
         if not pg.get("estado"):
@@ -108,6 +162,10 @@ class ServicioUsuarios:
             self.sync_pendiente = True
             return 0, [self._error(sq, "SQL Server no disponible.")]
 
+        bajas_ok = self._procesar_bajas()
+        if not bajas_ok:
+            errores.append("Hay bajas pendientes de replicar a SQL Server.")
+
         def clave(f):
             return (f["usuario"] or "").strip().lower()
 
@@ -115,7 +173,9 @@ class ServicioUsuarios:
             return tuple((str(f[k]) if f[k] is not None else "").strip()
                          for k in ("usuario", "password", "rol", "estado"))
 
-        en_sql = {clave(f): f for f in sq["registros"]}
+        # Se vuelve a leer SQL Server porque las bajas pudieron quitar filas
+        sq = self._sql(RepoUsuarios.SQL_TODOS_CON_PASS)
+        en_sql = {clave(f): f for f in sq.get("registros", [])}
         en_pg = {clave(f) for f in pg["registros"]}
         cambios = 0
         for fila in pg["registros"]:
@@ -139,12 +199,13 @@ class ServicioUsuarios:
         return cambios, errores
 
     def _reintentar_pendientes(self):
+        if not self._procesar_bajas():
+            self.sync_pendiente = True
         if self.sync_pendiente:
             self.sincronizar_todo()
 
-    # ------------------------------------------------------------------ operaciones
-    def registrar(self, usuario, password, confirmacion=None,
-                  rol=ROL_REGISTRO, estado=ESTADO_REGISTRO):
+    # ------------------------------------------------------------------ alta de usuarios
+    def _crear(self, usuario, password, confirmacion, rol, estado):
         usuario = (usuario or "").strip()
         err = self.validar_usuario(usuario) or self.validar_password(password)
         if err:
@@ -173,6 +234,16 @@ class ServicioUsuarios:
         return Resultado(True, f"Usuario '{usuario}' creado correctamente.",
                          {"usuario": usuario, "rol": rol, "estado": estado}, sync_ok)
 
+    def registrar_publico(self, usuario, password, confirmacion=None):
+        """Autoregistro desde el login. No acepta rol ni estado: siempre ROL_REGISTRO / ESTADO_REGISTRO."""
+        return self._crear(usuario, password, confirmacion, ROL_REGISTRO, ESTADO_REGISTRO)
+
+    def crear_usuario_admin(self, sesion, usuario, password, rol, estado="Activo"):
+        """Alta hecha por un administrador: exige usuarios.crear."""
+        self._exigir(sesion, "usuarios.crear")
+        return self._crear(usuario, password, None, rol, estado)
+
+    # ------------------------------------------------------------------ inicio de sesión
     def autenticar(self, usuario, password):
         usuario = (usuario or "").strip()
         if not usuario or not password:
@@ -208,7 +279,9 @@ class ServicioUsuarios:
                          {"id_usuario": fila["id_usuario"], "usuario": fila["usuario"],
                           "rol": fila["rol"], "permisos": permisos}, not self.sync_pendiente)
 
-    def actualizar(self, id_usuario, usuario, rol, estado, password=None):
+    # ------------------------------------------------------------------ administración
+    def actualizar(self, sesion, id_usuario, usuario, rol, estado, password=None):
+        self._exigir(sesion, "usuarios.editar")
         if rol not in ROLES or estado not in ESTADOS:
             return Resultado(False, "Rol o estado no válido.")
         if password:
@@ -224,9 +297,20 @@ class ServicioUsuarios:
         sync_ok = self._sincronizar_usuario(usuario)
         return Resultado(True, "Usuario actualizado correctamente.", sync_ok=sync_ok)
 
-    def eliminar(self, id_usuario, usuario):
+    def eliminar(self, sesion, id_usuario, usuario):
+        self._exigir(sesion, "usuarios.eliminar")
+        # 1) anotar la baja antes de borrar: si algo se interrumpe, no se pierde
+        baja_id = self._registrar_baja(usuario)
         resp = self._pg(RepoUsuarios.PG_ELIMINAR, (id_usuario,))
         if not resp.get("estado"):
+            if baja_id:
+                self._pg(RepoUsuarios.PG_BAJA_MARCAR, (baja_id,))  # el borrado falló: se cancela la baja
             return Resultado(False, self._error(resp, "No se pudo eliminar."))
-        sync_ok = self._sincronizar_usuario(usuario)  # ya no está en PG -> lo borra en SQL Server
+        # 2) replicar la baja a SQL Server (si está caído queda pendiente)
+        if baja_id:
+            sync_ok = self._procesar_bajas()
+        else:
+            sync_ok = self._sincronizar_usuario(usuario)  # sin tabla de bajas: intento directo
+        if not sync_ok:
+            self.sync_pendiente = True
         return Resultado(True, "Usuario eliminado.", sync_ok=sync_ok)
