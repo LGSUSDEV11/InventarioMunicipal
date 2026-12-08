@@ -71,7 +71,7 @@ class VentanaPrincipal(ctk.CTk):
         from vistas.configuracion import VistaConfiguracion
 
         self.vistas = {
-            "inicio": lambda: VistaInicio(self.area, self.cnn_sql),     
+            "inicio": lambda: VistaInicio(self.area, self.cnn_pg, self.usuario),     
             "consulta": lambda: VistaConsultaBienes(self.area, self.cnn_pg, self.permisos),
             "alta": lambda: VistaAltaBienes(self.area, self.cnn_pg, cnn_sql=self.cnn_sql, usuario=self.usuario),
             "movimientos": lambda: VistaMovimientos(self.area, self.cnn_pg, self.permisos, cnn_sql=self.cnn_sql, usuario=self.usuario),

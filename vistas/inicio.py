@@ -14,16 +14,17 @@ plt.rcParams['ytick.color'] = COLORES["texto_claro"]
 
 class VistaInicio(ctk.CTkFrame):
 
-    def __init__(self, master, cnn_sql): # <-- Recibe cnn_sql
+    def __init__(self, master, cnn, usuario=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
-        self.cnn = cnn_sql
+        self.cnn = cnn  # conexión a PostgreSQL, la misma que usa el resto de la app
+        self.usuario = usuario
         self._construir()
 
     def _construir(self):
-        ctk.CTkLabel(self, text="Bienvenido(a), María López García",
+        ctk.CTkLabel(self, text=f"Bienvenido(a), {self.usuario}" if self.usuario else "Bienvenido(a)",
                      font=FUENTES["titulo"], text_color=COLORES["texto"]).pack(
             anchor="w", padx=30, pady=(25, 0))
-        ctk.CTkLabel(self, text="Departamento de Tesorería (Datos desde SQL Server)",
+        ctk.CTkLabel(self, text="Resumen del inventario (datos desde PostgreSQL)",
                      font=FUENTES["texto"], text_color=COLORES["texto_claro"]).pack(
             anchor="w", padx=30)
 
@@ -65,8 +66,7 @@ class VistaInicio(ctk.CTkFrame):
         ctk.CTkLabel(marco, text="Bienes adquiridos por mes", font=FUENTES["subtitulo"],
                      text_color=COLORES["texto"]).pack(anchor="w", padx=20, pady=(15, 0))
 
-        # Usa la consulta de SQL Server
-        sql = RepoBienes.SQL_GRAFICA_MES
+        sql = RepoBienes.PG_GRAFICA_MES
         resp = json.loads(self.cnn.ejecutar_consulta(sql))
         datos = resp.get("registros", [])
         
@@ -100,7 +100,7 @@ class VistaInicio(ctk.CTkFrame):
         ctk.CTkLabel(marco, text="Distribución por estado", font=FUENTES["subtitulo"],
                      text_color=COLORES["texto"]).pack(anchor="w", padx=20, pady=(15, 0))
 
-        sql = RepoBienes.SQL_GRAFICA_ESTADO
+        sql = RepoBienes.PG_GRAFICA_ESTADO
         resp = json.loads(self.cnn.ejecutar_consulta(sql))
         datos = resp.get("registros", [])
 
@@ -129,7 +129,7 @@ class VistaInicio(ctk.CTkFrame):
         canvas.get_tk_widget().pack(fill="both", expand=True, padx=10, pady=10)
 
     def _obtener_estadisticas(self):
-        sql = RepoBienes.SQL_STATS
+        sql = RepoBienes.PG_STATS
         resp = json.loads(self.cnn.ejecutar_consulta(sql))
         if not resp.get("estado") or not resp["registros"]:
             return {"total": 0, "activos": 0, "mantenimiento": 0, "bajas": 0,
