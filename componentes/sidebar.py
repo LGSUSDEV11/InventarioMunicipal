@@ -12,6 +12,7 @@ class Sidebar(ctk.CTkFrame):
         ("Conciliación", "📋", "conciliacion"),
         ("Reportes", "📊", "reportes"),
         ("Usuarios", "👥", "usuarios"),
+        ("Roles y permisos", "🛡️", "seguridad"),
         ("Configuración", "⚙️", "configuracion"),
     ]
 

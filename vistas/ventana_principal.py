@@ -1,10 +1,11 @@
+import json
 import customtkinter as ctk
 from componentes.tema import COLORES
 from componentes.sidebar import Sidebar
 from componentes.topbar import Topbar
 from vistas.inicio import VistaInicio
 from componentes.permisos import Permisos
-from servicios import ServicioUsuarios
+from servicios import ServicioUsuarios, Sesion
 
 
 class VentanaPrincipal(ctk.CTk):
@@ -17,6 +18,7 @@ class VentanaPrincipal(ctk.CTk):
         self.rol = rol
         self.permisos = permisos or Permisos()  # sin permisos cargados se niega todo
         self.servicio_usuarios = ServicioUsuarios(cnn_pg, cnn_sql)
+        self.sesion = Sesion(usuario, rol, frozenset(self.permisos.claves()))
 
         self.title("Sistema de Inventario de Bienes Patrimoniales — Sahuayo")
         self.geometry("1280x780")
@@ -59,16 +61,18 @@ class VentanaPrincipal(ctk.CTk):
         from vistas.conciliacion import VistaConciliacion
         from vistas.reportes import VistaReportes
         from vistas.usuarios import VistaUsuarios
+        from vistas.seguridad import VistaSeguridad
         from vistas.configuracion import VistaConfiguracion
 
         self.vistas = {
             "inicio": lambda: VistaInicio(self.area, self.cnn_sql),     
             "consulta": lambda: VistaConsultaBienes(self.area, self.cnn_pg, self.permisos),
-            "alta": lambda: VistaAltaBienes(self.area, self.cnn_pg),
-            "movimientos": lambda: VistaMovimientos(self.area, self.cnn_pg, self.permisos),
+            "alta": lambda: VistaAltaBienes(self.area, self.cnn_pg, cnn_sql=self.cnn_sql, usuario=self.usuario),
+            "movimientos": lambda: VistaMovimientos(self.area, self.cnn_pg, self.permisos, cnn_sql=self.cnn_sql, usuario=self.usuario),
             "conciliacion": lambda: VistaConciliacion(self.area, self.cnn_pg, self.permisos),
             "reportes": lambda: VistaReportes(self.area, self.cnn_pg, self.permisos),
-            "usuarios": lambda: VistaUsuarios(self.area, self.cnn_pg, self.servicio_usuarios, self.permisos),  
+            "usuarios": lambda: VistaUsuarios(self.area, self.cnn_pg, self.servicio_usuarios, self.permisos, self.sesion),  
+            "seguridad": lambda: VistaSeguridad(self.area, self.cnn_pg, self.permisos, self.usuario),
             "configuracion": lambda: VistaConfiguracion(self.area, self.cnn_pg, self.permisos),
         }
 
@@ -79,7 +83,18 @@ class VentanaPrincipal(ctk.CTk):
         )
         pie.pack(fill="x", pady=6)
 
+    def _refrescar_permisos(self):
+        """Relee los permisos del usuario desde la base: un cambio hecho en la BD se respeta de inmediato."""
+        try:
+            resp = json.loads(self.cnn_pg.ejecutar_consulta(
+                "SELECT clave FROM v_permisos_usuario WHERE LOWER(usuario) = LOWER(%s)", (self.usuario,)))
+            if resp.get("estado"):
+                self.permisos = Permisos([r["clave"] for r in resp["registros"]])
+        except Exception:
+            pass  # si falla la lectura se conservan los permisos del login
+
     def mostrar(self, clave):
+        self._refrescar_permisos()
         for w in self.area.winfo_children():
             w.destroy()
 

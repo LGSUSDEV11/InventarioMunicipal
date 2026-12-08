@@ -217,7 +217,7 @@ class VistaReportes(ctk.CTkFrame):
         for i, txt in enumerate(["No. Inventario", "Descripción", "Tipo", "Área", "Responsable", "Estado"]):
             cabecera.grid_columnconfigure(i, weight=1)
             ctk.CTkLabel(cabecera, text=txt, font=("Segoe UI", 10, "bold"),
-                         text_color=COLORES["azul_oscuro"]).grid(row=0, column=i, padx=10, pady=8, sticky="w")
+                         text_color=COLORES["azul_oscuro"]).grid(row=0, column=i, padx=10, pady=8, sticky="ew")
 
         for idx, b in enumerate(datos):
             color = COLORES["blanco"] if idx % 2 == 0 else "#fafbfc"
@@ -228,8 +228,8 @@ class VistaReportes(ctk.CTkFrame):
             for i, v in enumerate(valores):
                 fila.grid_columnconfigure(i, weight=1)
                 ctk.CTkLabel(fila, text=str(v), font=FUENTES["texto_peq"],
-                             text_color=COLORES["texto"], anchor="w").grid(
-                    row=0, column=i, padx=10, pady=6, sticky="w")
+                             text_color=COLORES["texto"], anchor="center").grid(
+                    row=0, column=i, padx=10, pady=6, sticky="ew")
 
     def _generar(self):
         if not self.permisos.tiene("reportes.exportar"):

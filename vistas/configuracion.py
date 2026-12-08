@@ -198,8 +198,8 @@ class VistaConfiguracion(ctk.CTkFrame):
                 valor = r.get(clave)
                 texto = "" if valor is None else str(valor)
                 ctk.CTkLabel(fila, text=texto[:60], font=FUENTES["texto_peq"],
-                             text_color=COLORES["texto"], anchor="w").grid(
-                    row=0, column=col_idx, sticky="w", padx=12, pady=8)
+                             text_color=COLORES["texto"], anchor="center").grid(
+                    row=0, column=col_idx, sticky="ew", padx=12, pady=8)
                 col_idx += 1
 
             if e["tiene_estado"]:
@@ -208,11 +208,11 @@ class VistaConfiguracion(ctk.CTkFrame):
                 ctk.CTkLabel(fila, text=r["estado"], font=("Segoe UI", 10, "bold"),
                              text_color=color_estado[1], fg_color=color_estado[0],
                              corner_radius=10, padx=10, pady=3).grid(
-                    row=0, column=col_idx, sticky="w", padx=12)
+                    row=0, column=col_idx, padx=12)
                 col_idx += 1
 
             acciones = ctk.CTkFrame(fila, fg_color="transparent")
-            acciones.grid(row=0, column=col_idx, sticky="w", padx=12)
+            acciones.grid(row=0, column=col_idx, padx=12)
 
             if self.permisos.tiene("configuracion.editar"):
                 ctk.CTkButton(acciones, text="✏", width=30, height=26, font=("Segoe UI", 13),

@@ -273,19 +273,19 @@ class VistaConciliacion(ctk.CTkFrame):
                 fila.grid_columnconfigure(i, weight=w)
 
             ctk.CTkLabel(fila, text=r["codigo"], font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=0, sticky="w", padx=12, pady=8)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=0, sticky="ew", padx=12, pady=8)
             ctk.CTkLabel(fila, text=r["nombre"], font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=1, sticky="w", padx=12)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=1, sticky="ew", padx=12)
             ctk.CTkLabel(fila, text=f"${r['v_fisico']:,.2f}", font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=2, sticky="w", padx=12)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=2, sticky="ew", padx=12)
             vc = f"${r['v_contable']:,.2f}" if r["v_contable"] is not None else "—"
             ctk.CTkLabel(fila, text=vc, font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=3, sticky="w", padx=12)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=3, sticky="ew", padx=12)
             dif = f"${r['diferencia']:,.2f}" if r["diferencia"] is not None else "—"
             ctk.CTkLabel(fila, text=dif, font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=4, sticky="w", padx=12)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=4, sticky="ew", padx=12)
             ctk.CTkLabel(fila, text=r["resultado"], font=("Segoe UI", 10, "bold"),
-                         text_color=r["color"], anchor="w").grid(row=0, column=5, sticky="w", padx=12)
+                         text_color=r["color"], anchor="center").grid(row=0, column=5, sticky="ew", padx=12)
 
     def _guardar(self):
         if not self.permisos.tiene("conciliacion.ejecutar"):

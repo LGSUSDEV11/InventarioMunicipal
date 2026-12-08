@@ -5,14 +5,16 @@ import customtkinter as ctk
 from componentes.tema import COLORES, FUENTES
 from repositorios.repo_bienes import RepoBienes
 from repositorios.repo_catalogos import RepoCatalogos
+from servicios.operaciones_bienes import OperacionesBienes
 
 
 class VistaAltaBienes(ctk.CTkFrame):
 
-    def __init__(self, master, cnn, bien_editar=None):
+    def __init__(self, master, cnn, bien_editar=None, cnn_sql=None, usuario=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
         self.cnn = cnn
         self.bien_editar = bien_editar
+        self.operaciones = OperacionesBienes([cnn, cnn_sql], usuario)
         self.catalogos = {}
         self.widgets_resumen = {}
 
@@ -255,32 +257,21 @@ class VistaAltaBienes(ctk.CTkFrame):
                 messagebox.showerror("Error", resp.get("error", "No se pudo actualizar."))
             return
 
-        # Usamos el repositorio para el INSERT
-        parametros = (codigo, nombre, descripcion or None, fecha, valor, estado,
-                      id_tipo, id_ubic, id_resp)
-        resp = json.loads(self.cnn.ejecutar_consulta(RepoBienes.PG_INSERTAR, parametros))
-
-        if not resp.get("estado"):
-            error = resp.get("error", "")
-            if resp.get("codigo") == "23505":
-                messagebox.showerror("Código duplicado", f"Ya existe un bien con el código '{codigo}'.")
-            else:
-                messagebox.showerror("Error", error or "No se pudo guardar el bien.")
-            return
-
-        resp_id = json.loads(self.cnn.ejecutar_consulta(
-            "SELECT id_bien FROM bienes WHERE codigo_inventario = %s", (codigo,)
-        ))
-        id_bien = resp_id["registros"][0]["id_bien"]
-
-        self.cnn.ejecutar_consulta(
-            "INSERT INTO movimientos (id_bien, id_usuario, tipo_movimiento, fecha_movimiento, descripcion) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (id_bien, 1, "Alta", date.today().isoformat(), "Registro inicial del bien")
-        )
-
-        messagebox.showinfo("Guardado", f"Bien registrado correctamente con código {codigo}.")
-        self._limpiar()
+        # Alta = TRANSACCIÓN (bien + movimiento 'Alta') en PostgreSQL y SQL Server
+        resultados = self.operaciones.alta({
+            "codigo": codigo, "nombre": nombre, "descripcion": descripcion, "fecha": fecha,
+            "valor": valor, "estado": estado, "id_tipo": id_tipo, "id_ubicacion": id_ubic,
+            "id_responsable": id_resp,
+        })
+        texto = OperacionesBienes.resumen(resultados, f"bien {codigo} registrado")
+        if all(r.ok for r in resultados) and resultados:
+            messagebox.showinfo("Guardado", texto)
+            self._limpiar()
+        elif any(r.ok for r in resultados):
+            messagebox.showwarning("Guardado parcial", texto)
+            self._limpiar()
+        else:
+            messagebox.showerror("No se guardó", texto)
 
     def _limpiar(self):
         self.e_codigo.delete(0, "end")

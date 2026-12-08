@@ -7,13 +7,15 @@ from componentes.permisos import Permisos
 from componentes.tabla import Tabla
 from repositorios.repo_movimientos import RepoMovimientos
 from repositorios.repo_catalogos import RepoCatalogos
+from servicios.operaciones_bienes import OperacionesBienes
 
 
 class VistaMovimientos(ctk.CTkFrame):
 
-    def __init__(self, master, cnn, permisos=None):
+    def __init__(self, master, cnn, permisos=None, cnn_sql=None, usuario=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
         self.cnn = cnn
+        self.operaciones = OperacionesBienes([cnn, cnn_sql], usuario)
         self.permisos = permisos or Permisos()  # sin permisos = todo denegado
         self.catalogos = {}
         self.movimientos_actuales = []
@@ -237,17 +239,17 @@ class VistaMovimientos(ctk.CTkFrame):
                 fila.grid_columnconfigure(i, weight=w)
 
             ctk.CTkLabel(fila, text=m["codigo_inventario"], font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=0, sticky="w", padx=12, pady=8)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=0, sticky="ew", padx=12, pady=8)
             ctk.CTkLabel(fila, text=m["bien"], font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=1, sticky="w", padx=12)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=1, sticky="ew", padx=12)
             ctk.CTkLabel(fila, text=m["tipo_movimiento"], font=FUENTES["texto_peq"],
-                         text_color=COLORES["azul_activo"], anchor="w").grid(row=0, column=2, sticky="w", padx=12)
+                         text_color=COLORES["azul_activo"], anchor="center").grid(row=0, column=2, sticky="ew", padx=12)
             ctk.CTkLabel(fila, text=str(m["fecha_movimiento"]), font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=3, sticky="w", padx=12)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=3, sticky="ew", padx=12)
             ctk.CTkLabel(fila, text=m["usuario"], font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto"], anchor="w").grid(row=0, column=4, sticky="w", padx=12)
+                         text_color=COLORES["texto"], anchor="center").grid(row=0, column=4, sticky="ew", padx=12)
             ctk.CTkLabel(fila, text=(m["descripcion"] or "—")[:60], font=FUENTES["texto_peq"],
-                         text_color=COLORES["texto_claro"], anchor="w").grid(row=0, column=5, sticky="w", padx=12)
+                         text_color=COLORES["texto_claro"], anchor="center").grid(row=0, column=5, sticky="ew", padx=12)
 
     def _limpiar(self):
         self.entry_bien.delete(0, "end")
@@ -277,43 +279,26 @@ class VistaMovimientos(ctk.CTkFrame):
         fecha = self.entry_fecha.get().strip()
         observaciones = self.txt_observaciones.get("1.0", "end").strip()
 
-        resp = json.loads(self.cnn.ejecutar_consulta(
-            RepoMovimientos.PG_INSERTAR,
-            (id_bien, 1, tipo, fecha, observaciones or None)
-        ))
-        if not resp.get("estado"):
-            messagebox.showerror("Error", resp.get("error", "No se pudo registrar."))
-            return
-
+        # Procedimiento almacenado sp_registrar_movimiento (PostgreSQL y SQL Server)
+        codigo = self.combo_bien.get().split(" - ")[0].strip()
+        id_resp = id_ubic = None
         if tipo == "Cambio de responsable" and self.combo_responsable.get() != "— Ninguno —":
             id_resp = next((r["id"] for r in self.catalogos["responsables"]
                             if r["nombre"] == self.combo_responsable.get()), None)
-            if id_resp:
-                self.cnn.ejecutar_consulta(
-                    RepoMovimientos.PG_ACTUALIZAR_RESPONSABLE,
-                    (id_resp, id_bien)
-                )
-
         if tipo == "Cambio de ubicación" and self.combo_ubicacion.get() != "— Ninguna —":
             id_ubic = next((u["id"] for u in self.catalogos["ubicaciones"]
                             if u["nombre"] == self.combo_ubicacion.get()), None)
-            if id_ubic:
-                self.cnn.ejecutar_consulta(
-                    RepoMovimientos.PG_ACTUALIZAR_UBICACION,
-                    (id_ubic, id_bien)
-                )
 
-        if tipo == "Baja":
-            self.cnn.ejecutar_consulta(
-                RepoMovimientos.PG_ACTUALIZAR_ESTADO, ('Baja', id_bien)
-            )
+        resultados = self.operaciones.movimiento(codigo, tipo, fecha, observaciones, id_resp, id_ubic)
+        texto = OperacionesBienes.resumen(resultados, "movimiento registrado")
+        if resultados and all(r.ok for r in resultados):
+            messagebox.showinfo("Registrado", texto)
+        elif any(r.ok for r in resultados):
+            messagebox.showwarning("Registro parcial", texto)
+        else:
+            messagebox.showerror("No se registró", texto)
+            return
 
-        if tipo == "Mantenimiento":
-            self.cnn.ejecutar_consulta(
-                RepoMovimientos.PG_ACTUALIZAR_ESTADO, ('Inactivo', id_bien)
-            )
-
-        messagebox.showinfo("Registrado", "Movimiento registrado correctamente.")
         self._limpiar_formulario()
         self._buscar()
 

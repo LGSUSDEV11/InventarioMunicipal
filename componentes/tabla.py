@@ -16,7 +16,7 @@ class Tabla(ctk.CTkFrame):
             encabezado.grid_columnconfigure(i, weight=self.anchos[i])
             ctk.CTkLabel(encabezado, text=col, font=("Segoe UI", 11, "bold"),
                          text_color=COLORES["azul_oscuro"]).grid(
-                row=0, column=i, sticky="w", padx=12, pady=10)
+                row=0, column=i, sticky="ew", padx=12, pady=10)
 
         self.cuerpo = ctk.CTkScrollableFrame(self, fg_color=COLORES["blanco"],
                                              corner_radius=0, height=280)
@@ -34,5 +34,5 @@ class Tabla(ctk.CTkFrame):
             for i, valor in enumerate(fila):
                 contenedor.grid_columnconfigure(i, weight=self.anchos[i])
                 ctk.CTkLabel(contenedor, text=str(valor), font=FUENTES["texto_peq"],
-                             text_color=COLORES["texto"], anchor="w").grid(
-                    row=0, column=i, sticky="w", padx=12, pady=8)
+                             text_color=COLORES["texto"], anchor="center").grid(
+                    row=0, column=i, sticky="ew", padx=12, pady=8)

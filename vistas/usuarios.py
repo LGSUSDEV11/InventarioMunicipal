@@ -6,7 +6,7 @@ from componentes.tema import COLORES, FUENTES
 from componentes.tabla import Tabla
 from repositorios.repo_usuarios import RepoUsuarios
 from componentes.permisos import Permisos
-from servicios import ServicioUsuarios
+from servicios import ServicioUsuarios, Resultado
 
 class VistaUsuarios(ctk.CTkFrame):
 
@@ -21,11 +21,12 @@ class VistaUsuarios(ctk.CTkFrame):
         "Consulta": (COLORES["verde_claro"], COLORES["verde"]),
     }
 
-    def __init__(self, master, cnn_pg, servicio=None, permisos=None):
+    def __init__(self, master, cnn_pg, servicio=None, permisos=None, sesion=None):
         super().__init__(master, fg_color=COLORES["fondo"], corner_radius=0)
         self.cnn = cnn_pg
         self.servicio = servicio or ServicioUsuarios(cnn_pg)
         self.permisos = permisos or Permisos()  # sin permisos = todo denegado
+        self.sesion = sesion  # sin sesión el servicio rechaza toda operación
         self.usuarios_actuales = []
         self.usuario_editando = None
 
@@ -259,21 +260,21 @@ class VistaUsuarios(ctk.CTkFrame):
             fila.grid_columnconfigure(i, weight=w)
 
         ctk.CTkLabel(fila, text=u["usuario"], font=FUENTES["texto_peq"],
-                     text_color=COLORES["texto"], anchor="w").grid(row=0, column=0, sticky="w", padx=12, pady=8)
+                     text_color=COLORES["texto"], anchor="center").grid(row=0, column=0, sticky="ew", padx=12, pady=8)
 
         bg_rol, fg_rol = self.COLORES_ROL.get(u["rol"], (COLORES["borde"], COLORES["texto_claro"]))
         ctk.CTkLabel(fila, text=u["rol"], font=("Segoe UI", 10, "bold"),
                      text_color=fg_rol, fg_color=bg_rol, corner_radius=10,
-                     padx=10, pady=3).grid(row=0, column=1, sticky="w", padx=12)
+                     padx=10, pady=3).grid(row=0, column=1, padx=12)
 
         color_estado = (COLORES["verde_claro"], COLORES["verde"]) if u["estado"] == "Activo" \
             else (COLORES["rojo_claro"], COLORES["rojo"])
         ctk.CTkLabel(fila, text=u["estado"], font=("Segoe UI", 10, "bold"),
                      text_color=color_estado[1], fg_color=color_estado[0],
-                     corner_radius=10, padx=10, pady=3).grid(row=0, column=2, sticky="w", padx=12)
+                     corner_radius=10, padx=10, pady=3).grid(row=0, column=2, padx=12)
 
         acciones = ctk.CTkFrame(fila, fg_color="transparent")
-        acciones.grid(row=0, column=3, sticky="w", padx=12)
+        acciones.grid(row=0, column=3, padx=12)
 
         if self.permisos.tiene("usuarios.editar"):
             ctk.CTkButton(acciones, text="✏", width=32, height=28, font=("Segoe UI", 14),
@@ -318,6 +319,14 @@ class VistaUsuarios(ctk.CTkFrame):
         self.btn_guardar.configure(text="💾  Guardar usuario")
         self.btn_cancelar.pack_forget()
 
+    def _llamar(self, funcion, *args):
+        """Ejecuta una operación del servicio con la sesión actual; un rechazo de permisos
+        se muestra como resultado fallido en lugar de romper la ventana."""
+        try:
+            return funcion(self.sesion, *args)
+        except PermissionError as e:
+            return Resultado(False, str(e))
+
     def _guardar(self):
         usuario = self.e_usuario.get().strip()
         password = self.e_password.get().strip()
@@ -334,15 +343,14 @@ class VistaUsuarios(ctk.CTkFrame):
             return
 
         if self.usuario_editando:
-            res = self.servicio.actualizar(self.usuario_editando["id_usuario"],
-                                           self.usuario_editando["usuario"],
-                                           rol, estado, password or None)
+            res = self._llamar(self.servicio.actualizar, self.usuario_editando["id_usuario"],
+                               self.usuario_editando["usuario"], rol, estado, password or None)
             titulo, error = "Actualizado", "No se pudo actualizar."
         else:
             if not password:
                 messagebox.showwarning("Faltan datos", "La contraseña es obligatoria para un usuario nuevo.")
                 return
-            res = self.servicio.registrar(usuario, password, None, rol, estado)
+            res = self._llamar(self.servicio.crear_usuario_admin, usuario, password, rol, estado)
             titulo, error = "Guardado", "No se pudo crear."
 
         if not res.ok:
@@ -363,7 +371,7 @@ class VistaUsuarios(ctk.CTkFrame):
             return
         if not messagebox.askyesno("Confirmar", f"¿Eliminar al usuario '{u['usuario']}'?"):
             return
-        res = self.servicio.eliminar(u["id_usuario"], u["usuario"])
+        res = self._llamar(self.servicio.eliminar, u["id_usuario"], u["usuario"])
         if res.ok:
             messagebox.showinfo("Eliminado", res.mensaje)
             if not res.sync_ok:

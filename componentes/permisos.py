@@ -14,6 +14,7 @@ PERMISO_MODULO = {
     "conciliacion": "conciliacion.ver",
     "reportes": "reportes.ver",
     "usuarios": "usuarios.ver",
+    "seguridad": "usuarios.ver",
     "configuracion": "configuracion.ver",
 }
 
@@ -31,6 +32,9 @@ class Permisos:
 
     def modulos_permitidos(self):
         return [m for m in PERMISO_MODULO if self.puede_ver_modulo(m)]
+
+    def claves(self):
+        return self._claves
 
     def __len__(self):
         return len(self._claves)

@@ -94,6 +94,25 @@ class ConexionPostgresql:
                 ensure_ascii=False
             )
 
+    def ejecutar_transaccion(self, pasos):
+        """Ejecuta varios (sql, parametros) como UNA transacción: un solo COMMIT al final o ROLLBACK de todo."""
+        try:
+            if self.CNX is None or self.CNX.closed != 0:
+                if self.crear_conexion() is None:
+                    return json.dumps({"estado": False, "tipo": "ConexionError", "error": "No fue posible conectarse"},
+                                      ensure_ascii=False)
+            for sql, parametros in pasos:
+                if parametros:
+                    self.CURSOR.execute(sql, parametros)
+                else:
+                    self.CURSOR.execute(sql)
+            self.CNX.commit()
+            return json.dumps({"estado": True, "tipo": "TRANSACCION", "pasos": len(pasos)}, ensure_ascii=False)
+        except Exception as e:
+            self._rollback()
+            return json.dumps({"estado": False, "tipo": "Error", "codigo": getattr(e, "pgcode", None),
+                               "error": str(e)}, ensure_ascii=False)
+
     def _rollback(self):
         if self.CNX:
             try:
