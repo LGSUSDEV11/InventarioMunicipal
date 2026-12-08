@@ -57,7 +57,7 @@ class VistaSeguridad(ctk.CTkFrame):
             segmented_button_unselected_hover_color=COLORES["fondo"],
             text_color=COLORES["texto"])
         self.tabs.pack(fill="both", expand=True, padx=30, pady=(0, 20))
-        for nombre in ("Usuarios", "Roles", "Matriz de permisos"):
+        for nombre in ("Usuarios", "Roles", "Matriz de permisos", "Procedimientos"):
             self.tabs.add(nombre)
 
     def _limpiar(self, tab):
@@ -93,6 +93,8 @@ class VistaSeguridad(ctk.CTkFrame):
             for c, v in enumerate((r["nombre"], r["descripcion"], n_perm, n_usr)):
                 self._celda(marco, v, i, c)
 
+        self._dibujar_procedimientos()
+
         # --- Matriz permisos x roles
         marco = self._limpiar("Matriz de permisos")
         self._celda(marco, "Permiso", 0, 0, True, 230)
@@ -107,6 +109,54 @@ class VistaSeguridad(ctk.CTkFrame):
                                      state="normal" if self.puede_editar else "disabled",
                                      command=lambda rn=r["nombre"], cl=p["clave"], v=var: self._cambiar(rn, cl, v))
                 cb.grid(row=i, column=c, padx=10, pady=4)
+
+    # ------------------------------------------------------------------ procedimientos
+    USADO_POR = {
+        "sp_registrar_movimiento": "Módulo Movimientos (botón Registrar movimiento)",
+        "sp_asignar_permiso": "Esta pantalla (casillas de la Matriz de permisos)",
+        "sp_resumen_bienes": "Botón de abajo (resumen de bienes por estado)",
+        "fn_tiene_permiso": "Validación de permisos dentro de los procedimientos y del alta",
+    }
+
+    def _dibujar_procedimientos(self):
+        marco = self._limpiar("Procedimientos")
+        filas = self._traer(
+            "SELECT p.proname AS nombre, "
+            "CASE p.prokind WHEN 'p' THEN 'Procedimiento' ELSE 'Función' END AS tipo, "
+            "pg_get_function_arguments(p.oid) AS parametros "
+            "FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+            "WHERE n.nspname = 'public' AND p.proname IN "
+            "('sp_registrar_movimiento','sp_asignar_permiso','sp_resumen_bienes','fn_tiene_permiso') "
+            "ORDER BY p.prokind DESC, p.proname")
+        for c, t in enumerate(("Nombre", "Tipo", "Parámetros", "Lo usa")):
+            self._celda(marco, t, 0, c, True)
+        for i, f in enumerate(filas, start=1):
+            usado = self.USADO_POR.get(f["nombre"], "")
+            for c, v in enumerate((f["nombre"], f["tipo"], f["parametros"], usado)):
+                ctk.CTkLabel(marco, text=v, wraplength=260 if c >= 2 else 0, justify="center",
+                             font=FUENTES["texto_peq"], text_color=COLORES["texto"]).grid(
+                    row=i, column=c, sticky="ew", padx=10, pady=6)
+        if not filas:
+            ctk.CTkLabel(marco, text="No se encontraron procedimientos. Ejecuta sql/09_postgresql_procedimientos.sql",
+                         font=FUENTES["texto_peq"], text_color=COLORES["rojo"]).grid(
+                row=1, column=0, columnspan=4, pady=15)
+
+        ctk.CTkButton(marco, text="▶  Ejecutar sp_resumen_bienes", height=36, font=FUENTES["boton"],
+                      fg_color=COLORES["azul_boton"], hover_color=COLORES["azul_boton_hover"],
+                      command=self._ejecutar_resumen).grid(
+            row=len(filas) + 2, column=0, columnspan=2, pady=(20, 6), padx=10, sticky="w")
+        self.lbl_resumen_sp = ctk.CTkLabel(marco, text="", font=FUENTES["texto"],
+                                           text_color=COLORES["texto"], justify="left")
+        self.lbl_resumen_sp.grid(row=len(filas) + 3, column=0, columnspan=4, padx=10, sticky="w")
+
+    def _ejecutar_resumen(self):
+        filas = self._traer("SELECT * FROM sp_resumen_bienes()")
+        if not filas:
+            self.lbl_resumen_sp.configure(text="No se pudo ejecutar sp_resumen_bienes (¿está creado el script 09?).")
+            return
+        texto = "Resultado de sp_resumen_bienes():   " + "   |   ".join(
+            f"{f['estado']}: {f['total']}" for f in filas)
+        self.lbl_resumen_sp.configure(text=texto)
 
     # ------------------------------------------------------------------ cambios
     def _cambiar(self, rol, clave, var):

@@ -290,7 +290,7 @@ class VistaMovimientos(ctk.CTkFrame):
                             if u["nombre"] == self.combo_ubicacion.get()), None)
 
         resultados = self.operaciones.movimiento(codigo, tipo, fecha, observaciones, id_resp, id_ubic)
-        texto = OperacionesBienes.resumen(resultados, "movimiento registrado")
+        texto = OperacionesBienes.resumen(resultados, "movimiento registrado con el procedimiento sp_registrar_movimiento")
         if resultados and all(r.ok for r in resultados):
             messagebox.showinfo("Registrado", texto)
         elif any(r.ok for r in resultados):

@@ -296,7 +296,7 @@ class VistaAltaBienes(ctk.CTkFrame):
             "valor": valor, "estado": estado, "id_tipo": id_tipo, "id_ubicacion": id_ubic,
             "id_responsable": id_resp,
         })
-        texto = OperacionesBienes.resumen(resultados, f"bien {codigo} registrado")
+        texto = OperacionesBienes.resumen(resultados, f"bien {codigo} registrado (transacción confirmada con COMMIT)")
         if all(r.ok for r in resultados) and resultados:
             messagebox.showinfo("Guardado", texto)
             self._limpiar()
