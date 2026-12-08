@@ -15,6 +15,7 @@ class VentanaPrincipal(ctk.CTk):
         self.cnn_pg = cnn_pg    # Conexión a PostgreSQL (Clever Cloud)
         self.cnn_sql = cnn_sql  # Conexión a SQL Server (Local)
         self.usuario = usuario
+        self.cerro_sesion = False  # True cuando el usuario pulsa "Cerrar sesión" (main vuelve al login)
         self.rol = rol
         self.permisos = permisos or Permisos()  # sin permisos cargados se niega todo
         self.servicio_usuarios = ServicioUsuarios(cnn_pg, cnn_sql)
@@ -41,6 +42,10 @@ class VentanaPrincipal(ctk.CTk):
         self.destroy()
 
 
+    def _cerrar_sesion(self):
+        self.cerro_sesion = True
+        self._al_cerrar()
+
     def _construir(self):
         self.sidebar = Sidebar(self, al_seleccionar=self.mostrar,
                            modulos_permitidos=self.permisos.modulos_permitidos())
@@ -49,7 +54,8 @@ class VentanaPrincipal(ctk.CTk):
         contenedor_der = ctk.CTkFrame(self, fg_color=COLORES["fondo"], corner_radius=0)
         contenedor_der.pack(side="right", fill="both", expand=True)
 
-        self.topbar = Topbar(contenedor_der, nombre_usuario=self.usuario, rol=self.rol)
+        self.topbar = Topbar(contenedor_der, nombre_usuario=self.usuario, rol=self.rol,
+                             al_cerrar_sesion=self._cerrar_sesion)
         self.topbar.pack(fill="x")
 
         self.area = ctk.CTkFrame(contenedor_der, fg_color=COLORES["fondo"], corner_radius=0)

@@ -7,11 +7,19 @@ from config import ASSETS_DIR
 
 class Topbar(ctk.CTkFrame):
 
-    def __init__(self, master, nombre_usuario="María López García", rol="Tesorera Municipal"):
+    def __init__(self, master, nombre_usuario="María López García", rol="Tesorera Municipal",
+                 al_cerrar_sesion=None):
         super().__init__(master, fg_color=COLORES["blanco"], height=70, corner_radius=0)
         self.pack_propagate(False)
 
         self._cargar_logo()
+
+        if al_cerrar_sesion:
+            ctk.CTkButton(
+                self, text="Cerrar sesión", width=120, height=34, font=FUENTES["texto_peq"],
+                fg_color=COLORES["borde"], hover_color="#d1d5db", text_color=COLORES["texto"],
+                corner_radius=8, command=al_cerrar_sesion
+            ).pack(side="right", padx=(0, 20))
 
         ctk.CTkLabel(
             self, text="🔔", font=("Segoe UI", 20), text_color=COLORES["azul_oscuro"]

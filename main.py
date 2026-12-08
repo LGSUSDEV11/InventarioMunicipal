@@ -36,16 +36,20 @@ def main():
         servicio.sync_pendiente = True
         print("No se pudo conectar a SQL Server; los usuarios se sincronizarán cuando esté disponible.")
 
-    # 4. Login: la app principal solo se abre si las credenciales son válidas
-    login = VentanaLogin(servicio, sql_server_ok=sql_ok)
-    login.mainloop()
-    sesion = login.usuario_autenticado
-
+    # 4. Login: la app principal solo se abre si las credenciales son válidas.
+    #    Al pulsar "Cerrar sesión" se vuelve a mostrar el login; al cerrar la ventana se sale.
     try:
-        if sesion:
+        while True:
+            login = VentanaLogin(servicio, sql_server_ok=sql_ok)
+            login.mainloop()
+            sesion = login.usuario_autenticado
+            if not sesion:
+                break
             app = VentanaPrincipal(cnn_pg, cnn_sql, sesion["usuario"],
                                    Permisos(sesion["permisos"]), sesion["rol"])
             app.mainloop()
+            if not app.cerro_sesion:
+                break
     finally:
         cnn_pg.cerrar_conexion()
         if cnn_sql.CNX:
