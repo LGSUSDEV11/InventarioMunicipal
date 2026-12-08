@@ -24,9 +24,6 @@ class VistaInicio(ctk.CTkFrame):
         ctk.CTkLabel(self, text=f"Bienvenido(a), {self.usuario}" if self.usuario else "Bienvenido(a)",
                      font=FUENTES["titulo"], text_color=COLORES["texto"]).pack(
             anchor="w", padx=30, pady=(25, 0))
-        ctk.CTkLabel(self, text="Resumen del inventario (datos desde PostgreSQL)",
-                     font=FUENTES["texto"], text_color=COLORES["texto_claro"]).pack(
-            anchor="w", padx=30)
 
         stats = self._obtener_estadisticas()
 
