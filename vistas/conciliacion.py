@@ -48,7 +48,7 @@ class VistaConciliacion(ctk.CTkFrame):
         fila = ctk.CTkFrame(filtros, fg_color="transparent")
         fila.pack(fill="x", padx=20, pady=15)
         for i in range(5):
-            fila.grid_columnconfigure(i, weight=1)
+            fila.grid_columnconfigure(i, weight=1, uniform="col")
 
         self.e_fecha_ini = self._campo(fila, "Fecha inicial", 0)
         self.e_fecha_ini.insert(0, date(date.today().year, 1, 1).isoformat())
@@ -74,7 +74,7 @@ class VistaConciliacion(ctk.CTkFrame):
         fila_stats = ctk.CTkFrame(self, fg_color="transparent")
         fila_stats.pack(fill="x", padx=30, pady=(0, 15))
         for i in range(4):
-            fila_stats.grid_columnconfigure(i, weight=1)
+            fila_stats.grid_columnconfigure(i, weight=1, uniform="col")
 
         self.tarjetas = {}
         definiciones = [
@@ -270,7 +270,7 @@ class VistaConciliacion(ctk.CTkFrame):
             fila = ctk.CTkFrame(tabla.cuerpo, fg_color=COLORES["blanco"], corner_radius=0)
             fila.pack(fill="x")
             for i, w in enumerate([2, 4, 2, 2, 2, 2]):
-                fila.grid_columnconfigure(i, weight=w)
+                fila.grid_columnconfigure(i, weight=w, uniform="col")
 
             ctk.CTkLabel(fila, text=r["codigo"], font=FUENTES["texto_peq"],
                          text_color=COLORES["texto"], anchor="center").grid(row=0, column=0, sticky="ew", padx=12, pady=8)

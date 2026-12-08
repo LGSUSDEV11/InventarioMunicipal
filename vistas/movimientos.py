@@ -68,7 +68,7 @@ class VistaMovimientos(ctk.CTkFrame):
         fila2 = ctk.CTkFrame(filtros, fg_color="transparent")
         fila2.pack(fill="x", padx=20, pady=(8, 15))
         for i in range(3):
-            fila2.grid_columnconfigure(i, weight=1)
+            fila2.grid_columnconfigure(i, weight=1, uniform="col")
 
         self.combo_tipo = self._combo(fila2, "Tipo de movimiento", 0,
             ["Todos", "Alta", "Baja", "Cambio de responsable",
@@ -236,7 +236,7 @@ class VistaMovimientos(ctk.CTkFrame):
             fila = ctk.CTkFrame(tabla.cuerpo, fg_color=COLORES["blanco"], corner_radius=0)
             fila.pack(fill="x")
             for i, w in enumerate([2, 3, 2, 2, 2, 4]):
-                fila.grid_columnconfigure(i, weight=w)
+                fila.grid_columnconfigure(i, weight=w, uniform="col")
 
             ctk.CTkLabel(fila, text=m["codigo_inventario"], font=FUENTES["texto_peq"],
                          text_color=COLORES["texto"], anchor="center").grid(row=0, column=0, sticky="ew", padx=12, pady=8)

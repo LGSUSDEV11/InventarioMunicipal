@@ -59,7 +59,7 @@ class VistaConsultaBienes(ctk.CTkFrame):
         fila2 = ctk.CTkFrame(filtros, fg_color="transparent")
         fila2.pack(fill="x", padx=20, pady=(8, 15))
         for i in range(4):
-            fila2.grid_columnconfigure(i, weight=1)
+            fila2.grid_columnconfigure(i, weight=1, uniform="col")
 
         self.combo_tipo = self._combo_filtro(fila2, "Tipo de bien", 0)
         self.combo_area = self._combo_filtro(fila2, "Área", 1)
@@ -177,13 +177,13 @@ class VistaConsultaBienes(ctk.CTkFrame):
     def _agregar_fila(self, tabla, bien):
         contenedor = ctk.CTkFrame(tabla.cuerpo, fg_color=COLORES["blanco"], corner_radius=0)
         contenedor.pack(fill="x")
-        contenedor.grid_columnconfigure(0, weight=2)
-        contenedor.grid_columnconfigure(1, weight=4)
-        contenedor.grid_columnconfigure(2, weight=2)
-        contenedor.grid_columnconfigure(3, weight=2)
-        contenedor.grid_columnconfigure(4, weight=2)
-        contenedor.grid_columnconfigure(5, weight=1)
-        contenedor.grid_columnconfigure(6, weight=2)
+        contenedor.grid_columnconfigure(0, weight=2, uniform="col")
+        contenedor.grid_columnconfigure(1, weight=4, uniform="col")
+        contenedor.grid_columnconfigure(2, weight=2, uniform="col")
+        contenedor.grid_columnconfigure(3, weight=2, uniform="col")
+        contenedor.grid_columnconfigure(4, weight=2, uniform="col")
+        contenedor.grid_columnconfigure(5, weight=1, uniform="col")
+        contenedor.grid_columnconfigure(6, weight=2, uniform="col")
 
         ctk.CTkLabel(contenedor, text=bien["codigo_inventario"], font=FUENTES["texto_peq"],
                      text_color=COLORES["texto"], anchor="center").grid(row=0, column=0, sticky="ew", padx=12, pady=8)

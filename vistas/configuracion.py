@@ -89,8 +89,8 @@ class VistaConfiguracion(ctk.CTkFrame):
 
     # ------------------------------------------------------------------
     def _crear_catalogo(self, master, tabla, id_col, id_seq, campos, tiene_estado):
-        master.grid_columnconfigure(0, weight=3)
-        master.grid_columnconfigure(1, weight=2)
+        master.grid_columnconfigure(0, weight=3, uniform="col")
+        master.grid_columnconfigure(1, weight=2, uniform="col")
         master.grid_rowconfigure(0, weight=1)
 
         # Panel izquierdo: tabla
@@ -191,7 +191,7 @@ class VistaConfiguracion(ctk.CTkFrame):
             fila = ctk.CTkFrame(tabla.cuerpo, fg_color=COLORES["blanco"], corner_radius=0)
             fila.pack(fill="x")
             for i, w in enumerate(anchos):
-                fila.grid_columnconfigure(i, weight=w)
+                fila.grid_columnconfigure(i, weight=w, uniform="col")
 
             col_idx = 0
             for clave, _, _, _ in e["campos"]:

@@ -43,7 +43,7 @@ class VistaUsuarios(ctk.CTkFrame):
         fila_stats = ctk.CTkFrame(self, fg_color="transparent")
         fila_stats.pack(fill="x", padx=30, pady=(0, 15))
         for i in range(3):
-            fila_stats.grid_columnconfigure(i, weight=1)
+            fila_stats.grid_columnconfigure(i, weight=1, uniform="col")
 
         self.tarjetas = {}
         defs = [
@@ -63,7 +63,7 @@ class VistaUsuarios(ctk.CTkFrame):
         fila = ctk.CTkFrame(filtros, fg_color="transparent")
         fila.pack(fill="x", padx=20, pady=15)
         for i in range(4):
-            fila.grid_columnconfigure(i, weight=1)
+            fila.grid_columnconfigure(i, weight=1, uniform="col")
 
         self.entry_busqueda = ctk.CTkEntry(fila, placeholder_text="🔎  Buscar por usuario...",
                                             height=38, font=FUENTES["texto"], corner_radius=8)
@@ -257,7 +257,7 @@ class VistaUsuarios(ctk.CTkFrame):
         fila = ctk.CTkFrame(tabla.cuerpo, fg_color=COLORES["blanco"], corner_radius=0)
         fila.pack(fill="x")
         for i, w in enumerate([3, 2, 2, 2]):
-            fila.grid_columnconfigure(i, weight=w)
+            fila.grid_columnconfigure(i, weight=w, uniform="col")
 
         ctk.CTkLabel(fila, text=u["usuario"], font=FUENTES["texto_peq"],
                      text_color=COLORES["texto"], anchor="center").grid(row=0, column=0, sticky="ew", padx=12, pady=8)

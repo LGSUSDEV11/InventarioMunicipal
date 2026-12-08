@@ -63,7 +63,7 @@ class VistaReportes(ctk.CTkFrame):
         form = ctk.CTkFrame(izquierda, fg_color="transparent")
         form.pack(fill="x", padx=20)
         for i in range(2):
-            form.grid_columnconfigure(i, weight=1)
+            form.grid_columnconfigure(i, weight=1, uniform="col")
 
         ctk.CTkLabel(form, text="Tipo de reporte *", font=FUENTES["texto_peq"],
                      text_color=COLORES["texto_claro"]).grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -77,8 +77,8 @@ class VistaReportes(ctk.CTkFrame):
                      text_color=COLORES["texto_claro"]).grid(row=0, column=1, sticky="w", padx=(10, 0))
         rango = ctk.CTkFrame(form, fg_color="transparent")
         rango.grid(row=1, column=1, sticky="ew", padx=(10, 0), pady=(3, 12))
-        rango.grid_columnconfigure(0, weight=1)
-        rango.grid_columnconfigure(2, weight=1)
+        rango.grid_columnconfigure(0, weight=1, uniform="col")
+        rango.grid_columnconfigure(2, weight=1, uniform="col")
 
         self.e_fecha_ini = ctk.CTkEntry(rango, height=38, font=FUENTES["texto"], corner_radius=8)
         self.e_fecha_ini.grid(row=0, column=0, sticky="ew")
@@ -215,7 +215,7 @@ class VistaReportes(ctk.CTkFrame):
         cabecera = ctk.CTkFrame(contenedor, fg_color=COLORES["azul_claro"], corner_radius=0)
         cabecera.pack(fill="x")
         for i, txt in enumerate(["No. Inventario", "Descripción", "Tipo", "Área", "Responsable", "Estado"]):
-            cabecera.grid_columnconfigure(i, weight=1)
+            cabecera.grid_columnconfigure(i, weight=1, uniform="col")
             ctk.CTkLabel(cabecera, text=txt, font=("Segoe UI", 10, "bold"),
                          text_color=COLORES["azul_oscuro"]).grid(row=0, column=i, padx=10, pady=8, sticky="ew")
 
@@ -226,7 +226,7 @@ class VistaReportes(ctk.CTkFrame):
             valores = [b["codigo_inventario"], b["nombre"], b["tipo"], b["area"],
                        b["responsable"], b["estado"]]
             for i, v in enumerate(valores):
-                fila.grid_columnconfigure(i, weight=1)
+                fila.grid_columnconfigure(i, weight=1, uniform="col")
                 ctk.CTkLabel(fila, text=str(v), font=FUENTES["texto_peq"],
                              text_color=COLORES["texto"], anchor="center").grid(
                     row=0, column=i, padx=10, pady=6, sticky="ew")
