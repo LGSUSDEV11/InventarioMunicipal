@@ -84,10 +84,10 @@ class VistaMovimientos(ctk.CTkFrame):
         izquierda = ctk.CTkFrame(cuerpo, fg_color="transparent")
         izquierda.pack(side="left", fill="both", expand=True)
 
-        derecha = ctk.CTkFrame(cuerpo, fg_color=COLORES["blanco"], corner_radius=12,
-                                border_width=1, border_color=COLORES["borde"], width=340)
+        # Panel con desplazamiento: en pantallas pequeñas el botón "Registrar" queda más abajo
+        derecha = ctk.CTkScrollableFrame(cuerpo, fg_color=COLORES["blanco"], corner_radius=12,
+                                         border_width=1, border_color=COLORES["borde"], width=320)
         derecha.pack(side="right", fill="y", padx=(20, 0))
-        derecha.pack_propagate(False)
 
         self.lbl_contador = ctk.CTkLabel(izquierda, text="Mostrando 0 movimientos",
                                            font=FUENTES["texto_peq"],
